@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>水质检测与结果判读平台</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js">
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js">
+    </script>
+    <style>
+        :root {
+            --primary: #116A71;
+            --primary-dark: #0A4F56;
+            --secondary: #D97A54;
+            --secondary-dark: #B65F3B;
+            --accent: #DFF6F3;
+            --accent-gold: #F4C66A;
+            --bg: #EEF5F3;
+            --card: #FFFFFF;
+            --panel: #F7FBFA;
+            --text-dark: #172B2D;
+            --text-muted: #647574;
+            --grid: #D7E2DF;
+            --success: #13795B;
+            --info: #315C9B;
+            --warn: #B76E00;
+            --risk: #B3261E;
+            --neutral: #75817F;
+            --shadow: rgba(18, 52, 56, 0.10);
+            --shadow-lg: rgba(18, 52, 56, 0.16);
+            --radius-sm: 10px;
+            --radius: 16px;
+            --radius-lg: 22px;
+            --radius-xl: 28px;
+            --font: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', 'SimHei', sans-serif;
+            --transition: 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: var(--font);
+            background: linear-gradient(160deg, #EEF5F3 0%, #F4F9F7 35%, #FBFCFA 65%, #FFF8F1 100%);
+            color: var(--text-dark);
+            min-height: 100vh;
+            line-height: 1.6;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+        .header {
+            background: linear-gradient(105deg, #FFFFFF 0%, #F6FBFA 55%, #FFF8F2 100%);
+            border-bottom: 1px solid #D8E5E1;
+            padding: 0 28px;
+            height: 68px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 4px 24px var(--shadow);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            backdrop-filter: blur(8px);
+        }
+        .header-brand { display: flex; align-items: center; gap: 13px; }
+        .header-logo {
+            width: 40px; height: 40px; border-radius: 12px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            display: flex; align-items: center; justify-content: center;
+            color: #fff; font-size: 20px; font-weight: 900; letter-spacing: 1px;
+        }
+        .header-title { font-size: 20px; font-weight: 800; color: var(--text-dark); letter-spacing: 0.3px; }
+        .header-subtitle { font-size: 11px; color: var(--text-muted); font-weight: 500; letter-spacing: 0.2px; }
+        .header-right { display: flex; align-items: center; gap: 14px; }
+        .status-badge {
+            background: var(--accent); color: var(--primary-dark); border: 1px solid #CDEAE3;
+            border-radius: 20px; padding: 7px 15px; font-size: 12px; font-weight: 700;
+            display: flex; align-items: center; gap: 7px; white-space: nowrap;
+        }
+        .status-dot {
+            width: 8px; height: 8px; border-radius: 50%; background: var(--success);
+            animation: pulse-dot 2.4s ease-in-out infinite;
+        }
+        @keyframes pulse-dot {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(19, 121, 91, 0.45); }
+            50% { box-shadow: 0 0 0 10px rgba(19, 121, 91, 0); }
+        }
+        .engine-tag {
+            font-size: 11px; color: var(--text-muted); background: #F3F7F6;
+            border-radius: 20px; padding: 6px 13px; border: 1px solid #DCE7E4; font-weight: 600;
+        }
+        .nav-tabs {
+            display: flex; gap: 6px; background: rgba(255,255,255,0.7);
+            border-radius: 26px; padding: 5px; border: 1px solid #DCE7E3; backdrop-filter: blur(6px);
+        }
+        .nav-tab {
+            padding: 10px 22px; border-radius: 22px; cursor: pointer; font-weight: 700;
+            font-size: 13px; color: var(--text-muted); transition: var(--transition);
+            border: none; background: transparent; white-space: nowrap; letter-spacing: 0.2px;
+            font-family: var(--font);
+        }
+        .nav-tab:hover { color: var(--primary); background: #F4FAF8; }
+        .nav-tab.active {
+            background: linear-gradient(105deg, var(--primary), var(--secondary));
+            color: #fff; box-shadow: 0 3px 14px rgba(17, 106, 113, 0.28);
+        }
+        .main-container { max-width: 1440px; margin: 0 auto; padding: 22px 24px 40px; }
+        .page { display: none; animation: fadeSlideIn 0.35s ease; }
+        .page.active { display: block; }
+        @keyframes fadeSlideIn {
+            from { opacity: 0; transform: translateY(14px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .card {
+            background: var(--card); border-radius: var(--radius-lg);
+            border: 1px solid #D8E5E1; box-shadow: 0 2px 18px var(--shadow);
+            transition: var(--transition);
+        }
+        .card:hover { box-shadow: 0 6px 28px var(--shadow-lg); }
+        .card-header {
+            padding: 18px 22px; border-bottom: 1px solid #EAF0ED;
+            display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+        }
+        .card-header h3 { font-size: 16px; font-weight: 800; color: var(--text-dark); letter-spacing: 0.2px; }
+        .card-body { padding: 20px 22px; }
+        .card-body.no-padding { padding: 0; }
+        .btn {
+            display: inline-flex; align-items: center; gap: 7px; padding: 10px 20px;
+            border-radius: 12px; font-weight: 700; font-size: 13px; cursor: pointer;
+            border: 1px solid transparent; transition: var(--transition); font-family: var(--font);
+            letter-spacing: 0.2px; white-space: nowrap; text-decoration: none; line-height: 1.4;
+        }
+        .btn:active { transform: scale(0.975); }
+        .btn-primary {
+            background: linear-gradient(105deg, var(--primary), var(--secondary));
+            color: #fff; border-color: var(--primary); box-shadow: 0 3px 14px rgba(17,106,113,0.22);
+        }
+        .btn-primary:hover {
+            background: linear-gradient(105deg, var(--primary-dark), var(--secondary-dark));
+            box-shadow: 0 5px 20px rgba(17,106,113,0.32); transform: translateY(-1px);
+        }
+        .btn-secondary {
+            background: #FFF7F1; color: var(--secondary-dark); border-color: #F1C7AE;
+        }
+        .btn-secondary:hover { background: #FEEEDF; border-color: #E7AE87; transform: translateY(-1px); }
+        .btn-ghost {
+            background: rgba(255,255,255,0.92); color: var(--text-dark); border-color: #D5E3DF;
+        }
+        .btn-ghost:hover { border-color: var(--primary); color: var(--primary); background: #F8FCFB; transform: translateY(-1px); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; pointer-events: none; }
+        .form-group { display: flex; flex-direction: column; gap: 5px; }
+        .form-label { font-size: 12px; font-weight: 700; color: var(--text-muted); letter-spacing: 0.3px; text-transform: uppercase; }
+        .form-input, .form-select {
+            background: rgba(255,255,255,0.94); border: 1px solid #CFDDD8;
+            border-radius: 12px; padding: 10px 14px; font-size: 13px;
+            font-family: var(--font); color: var(--text-dark); transition: var(--transition);
+            min-height: 42px; outline: none;
+        }
+        .form-input:focus, .form-select:focus {
+            border-color: var(--primary); background: #fff; box-shadow: 0 0 0 3px rgba(17,106,113,0.08);
+        }
+        .form-select {
+            cursor: pointer; appearance: none; -webkit-appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23647574' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'%3E%3C/path%3E%3C/svg%3E");
+            background-repeat: no-repeat; background-position: right 12px center; padding-right: 36px;
+        }
+        .upload-zone {
+            border: 2px dashed #CFDDD8; border-radius: var(--radius-lg);
+            padding: 28px 24px; text-align: center; cursor: pointer;
+            transition: var(--transition); background: rgba(255,255,255,0.6); position: relative;
+        }
+        .upload-zone:hover, .upload-zone.drag-over {
+            border-color: var(--primary); background: #F6FCFA; box-shadow: 0 0 0 6px rgba(17,106,113,0.04);
+        }
+        .upload-zone-icon { font-size: 44px; margin-bottom: 10px; display: block; }
+        .upload-zone-text { font-weight: 700; font-size: 14px; color: var(--text-dark); }
+        .upload-zone-hint { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+        .upload-zone input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+        .file-selected {
+            display: flex; align-items: center; gap: 10px; background: #F4FAF8;
+            border-radius: 12px; padding: 10px 14px; border: 1px solid #C8DDD6;
+            font-size: 13px; font-weight: 600; color: var(--primary-dark); margin-top: 10px;
+        }
+        .file-selected .remove-file {
+            margin-left: auto; cursor: pointer; color: var(--risk);
+            font-weight: 700; font-size: 16px; padding: 0 6px; border-radius: 6px; transition: var(--transition);
+        }
+        .file-selected .remove-file:hover { background: #FDEEEC; }
+        .result-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+        @media (max-width: 900px) { .result-grid { grid-template-columns: 1fr; } }
+        .result-card {
+            background: var(--card); border-radius: var(--radius-lg);
+            border: 1px solid #E3EFED; padding: 20px 18px;
+            box-shadow: 0 2px 16px var(--shadow); transition: var(--transition);
+            position: relative; overflow: hidden;
+        }
+        .result-card::before {
+            content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 4px;
+        }
+        .result-card.status-excellent::before { background: var(--success); }
+        .result-card.status-good::before { background: var(--info); }
+        .result-card.status-watch::before { background: var(--warn); }
+        .result-card.status-deviation::before { background: var(--risk); }
+        .result-card.status-pending::before { background: var(--neutral); }
+        .result-card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+        .result-card-title { font-size: 15px; font-weight: 800; color: var(--text-dark); }
+        .result-badge {
+            font-size: 11px; font-weight: 700; padding: 5px 11px;
+            border-radius: 20px; letter-spacing: 0.3px; white-space: nowrap;
+        }
+        .badge-excellent { background: #EDF9F6; color: var(--success); border: 1px solid #BDE4DA; }
+        .badge-good { background: #EEF6FB; color: var(--info); border: 1px solid #B8D7E6; }
+        .badge-watch { background: #FFF7EA; color: var(--warn); border: 1px solid #F1D39C; }
+        .badge-deviation { background: #FDF0EE; color: var(--risk); border: 1px solid #F2C5BE; }
+        .badge-pending { background: #F3F6F5; color: var(--neutral); border: 1px solid #D9E1DF; }
+        .badge-exact { background: #EAF7F1; color: var(--success); border: 1px solid #AADBC9; }
+        .result-pred-value { font-size: 26px; font-weight: 900; letter-spacing: 0.4px; margin: 6px 0; }
+        .result-meta { font-size: 11px; color: var(--text-muted); line-height: 1.7; }
+        .result-meta span { display: block; }
+        .result-meta strong { color: var(--text-dark); font-weight: 700; }
+        .chart-container {
+            width: 100%; height: 420px; border-radius: var(--radius);
+            overflow: hidden; background: #FCFEFE; border: 1px solid #E3EFED;
+        }
+        @media (min-width: 1200px) { .chart-container { height: 480px; } }
+        .two-col { display: grid; grid-template-columns: 1fr 1.2fr; gap: 20px; align-items: start; }
+        @media (max-width: 1050px) { .two-col { grid-template-columns: 1fr; } }
+        .info-blocks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 18px; }
+        @media (max-width: 750px) { .info-blocks { grid-template-columns: 1fr; } }
+        .info-block {
+            background: #F7FBFA; border-radius: var(--radius);
+            border: 1px solid #DDE7E4; padding: 16px 18px;
+        }
+        .info-block h4 { font-size: 13px; font-weight: 800; color: var(--text-dark); margin-bottom: 4px; }
+        .info-block p { font-size: 11px; color: var(--text-muted); line-height: 1.5; }
+        .progress-wrap {
+            background: #fff; border: 1px solid #CDD8D5; border-radius: 12px;
+            overflow: hidden; height: 28px; position: relative; margin: 12px 0;
+        }
+        .progress-fill {
+            height: 100%; background: linear-gradient(105deg, var(--primary), var(--secondary));
+            border-radius: 11px; transition: width 0.3s ease; width: 0%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 11px; font-weight: 700; color: #fff; min-width: 0;
+            overflow: hidden; white-space: nowrap; padding: 0 10px;
+        }
+        .table-wrap {
+            overflow-x: auto; border-radius: var(--radius);
+            border: 1px solid #D8E2DF; background: #fff;
+            box-shadow: 0 1px 8px var(--shadow); max-height: 420px; overflow-y: auto;
+        }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 700px; }
+        table thead { position: sticky; top: 0; z-index: 2; }
+        table thead th {
+            background: #EEF5F3; padding: 11px 10px; font-weight: 800;
+            font-size: 11px; color: var(--text-dark); border-bottom: 1px solid #D8E2DF;
+            text-align: center; letter-spacing: 0.2px; white-space: nowrap;
+        }
+        table tbody td {
+            padding: 9px 10px; text-align: center; border-bottom: 1px solid #EAF0ED; white-space: nowrap;
+        }
+        table tbody tr:nth-child(even) { background: #F8FAFA; }
+        table tbody tr:hover { background: #F2F8F6; }
+        .cell-exact { color: var(--success); font-weight: 700; }
+        .cell-deviation { color: var(--risk); font-weight: 700; }
+        .cell-good { color: var(--info); font-weight: 700; }
+        .summary-bar {
+            background: #F4FAF8; border-radius: 12px; padding: 12px 18px;
+            font-size: 12px; color: var(--text-dark); border: 1px solid #D4E5DF;
+            line-height: 1.6; font-weight: 600; margin-top: 10px;
+        }
+        .toast {
+            position: fixed; bottom: 30px; right: 30px; background: var(--text-dark);
+            color: #fff; padding: 12px 22px; border-radius: 12px; font-weight: 700;
+            font-size: 13px; z-index: 999; opacity: 0; transform: translateY(20px);
+            transition: var(--transition); pointer-events: none;
+            box-shadow: 0 8px 28px rgba(0,0,0,0.22);
+        }
+        .toast.show { opacity: 1; transform: translateY(0); }
+        .toast.success { background: var(--success); }
+        .toast.error { background: var(--risk); }
+        .text-muted { color: var(--text-muted); font-size: 12px; }
+        .flex-row { display: flex; flex-wrap: wrap; align-items: center; }
+        .flex-1 { flex: 1; }
+        .mt-12 { margin-top: 12px; }
+        .mt-16 { margin-top: 16px; }
+        .mb-16 { margin-bottom: 16px; }
+        .w-full { width: 100%; }
+        .hidden { display: none !important; }
+        .placeholder-text { color: var(--text-muted); font-size: 13px; text-align: center; padding: 40px 20px; }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="header-brand">
+            <div class="header-logo">WQ</div>
+            <div>
+                <div class="header-title">水质检测与结果判读平台</div>
+                <div class="header-subtitle">COD · NO₃ · 浊度 | 光谱检测自动判级</div>
+            </div>
+        </div>
+        <div class="header-right">
+            <span class="engine-tag" id="engineTag">引擎：加载中...</span>
+            <span class="status-badge"><span id="statusDot" class="status-dot"></span><span id="statusText">连接中...</span></span>
+            <nav class="nav-tabs" id="navTabs">
+                <button class="nav-tab active" data-page="singlePage">单样品检测</button>
+                <button class="nav-tab" data-page="batchPage">批量任务</button>
+            </nav>
+        </div>
+    </header>
+
+    <div class="main-container">
+        <!-- 单样品检测页 -->
+        <div class="page active" id="singlePage">
+            <div class="info-blocks">
+                <div class="info-block"><h4>📥 1. 样本接入</h4><p>选择待检测光谱文件（.xlsx），系统自动校验格式与有效波段（200-800 nm）。</p></div>
+                <div class="info-block" style="background:#FFF8F2;"><h4>🧪 2. 自动分析</h4><p>调用分析引擎输出 COD、NO₃、浊度三项指标的检测等级与置信度。</p></div>
+                <div class="info-block" style="background:#F5F7FE;"><h4>📋 3. 结果判读</h4><p>根据等级偏差和浓度映射生成可直接复核的结论卡片与光谱复核图。</p></div>
+            </div>
+            <div class="two-col">
+                <div>
+                    <div class="card mb-16">
+                        <div class="card-header"><h3>📄 单样品检测受理</h3></div>
+                        <div class="card-body">
+                            <div class="upload-zone" id="singleUploadZone">
+                                <span class="upload-zone-icon">📁</span>
+                                <div class="upload-zone-text">点击选择或拖拽光谱文件</div>
+                                <div class="upload-zone-hint">支持 .xlsx 格式，200-800 nm 波段</div>
+                                <input type="file" id="singleFileInput" accept=".xlsx">
+                            </div>
+                            <div class="file-selected hidden" id="singleFileSelected">
+                                <span>📄</span><span id="singleFileName">--</span>
+                                <span class="remove-file" id="singleFileRemove" title="移除文件">×</span>
+                            </div>
+                            <div class="flex-row gap-12 mt-16">
+                                <div class="form-group flex-1">
+                                    <label class="form-label">分析模式</label>
+                                    <select class="form-select w-full" id="singleModeSelect">
+                                        <option value="ensemble">Ensemble 推荐模式</option>
+                                        <option value="seed42">CNN1D Seed 42</option>
+                                    </select>
+                                </div>
+                                <button class="btn btn-primary mt-12" id="singleRunBtn" style="align-self:flex-end;">⚡ 执行检测</button>
+                            </div>
+                            <div class="text-muted mt-12" id="singleInfoLabel">等待接收样本。选择文件后点击“执行检测”。</div>
+                        </div>
+                    </div>
+                    <div class="result-grid" id="singleResultGrid">
+                        <div class="result-card status-pending" id="resultCardCOD">
+                            <div class="result-card-header"><span class="result-card-title">COD</span><span class="result-badge badge-pending" id="badgeCOD">待检测</span></div>
+                            <div class="result-pred-value" id="predCOD" style="color:var(--neutral);">--</div>
+                            <div class="result-meta">
+                                <span>置信度：<strong id="confCOD">--</strong></span>
+                                <span>参考等级/浓度：<strong id="actualCOD">--</strong></span>
+                                <span>偏差情况：<strong id="errorCOD">--</strong></span>
+                            </div>
+                        </div>
+                        <div class="result-card status-pending" id="resultCardNO3">
+                            <div class="result-card-header"><span class="result-card-title">NO₃</span><span class="result-badge badge-pending" id="badgeNO3">待检测</span></div>
+                            <div class="result-pred-value" id="predNO3" style="color:var(--neutral);">--</div>
+                            <div class="result-meta">
+                                <span>置信度：<strong id="confNO3">--</strong></span>
+                                <span>参考等级/浓度：<strong id="actualNO3">--</strong></span>
+                                <span>偏差情况：<strong id="errorNO3">--</strong></span>
+                            </div>
+                        </div>
+                        <div class="result-card status-pending" id="resultCardTurbidity">
+                            <div class="result-card-header"><span class="result-card-title">浊度</span><span class="result-badge badge-pending" id="badgeTurbidity">待检测</span></div>
+                            <div class="result-pred-value" id="predTurbidity" style="color:var(--neutral);">--</div>
+                            <div class="result-meta">
+                                <span>置信度：<strong id="confTurbidity">--</strong></span>
+                                <span>参考等级/浓度：<strong id="actualTurbidity">--</strong></span>
+                                <span>偏差情况：<strong id="errorTurbidity">--</strong></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    <div class="card">
+                        <div class="card-header"><h3>🔬 光谱复核图</h3><span class="text-muted" id="spectrumInfoLabel">等待样本分析结果</span></div>
+                        <div class="card-body no-padding"><div class="chart-container" id="spectrumChart"></div></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 批量任务页 -->
+        <div class="page" id="batchPage">
+            <div class="info-blocks">
+                <div class="info-block"><h4>📦 任务准备</h4><p>选择多个光谱文件（.xlsx），系统将扫描并逐个进行格式校验。</p></div>
+                <div class="info-block" style="background:#FFF8F2;"><h4>⚙️ 批量分析</h4><p>逐个样本完成判级输出，实时刷新任务进度与中间统计。</p></div>
+                <div class="info-block" style="background:#F5F7FE;"><h4>📤 结果交付</h4><p>生成表格报表并支持 CSV 导出，便于归档、复核与外部传递。</p></div>
+            </div>
+            <div class="card mb-16">
+                <div class="card-header"><h3>📋 批量检测任务</h3></div>
+                <div class="card-body">
+                    <div class="upload-zone" id="batchUploadZone">
+                        <span class="upload-zone-icon">📂</span>
+                        <div class="upload-zone-text">点击选择多个光谱文件（或拖拽文件夹）</div>
+                        <div class="upload-zone-hint">支持 .xlsx 格式，可多选</div>
+                        <input type="file" id="batchFileInput" accept=".xlsx" multiple>
+                    </div>
+                    <div class="file-selected hidden" id="batchFileSelected">
+                        <span>📂</span><span id="batchFileCount">已选择 0 个文件</span>
+                        <span class="remove-file" id="batchFileRemove" title="清除选择">×</span>
+                    </div>
+                    <div class="flex-row gap-12 mt-16">
+                        <div class="form-group flex-1">
+                            <label class="form-label">分析模式</label>
+                            <select class="form-select w-full" id="batchModeSelect">
+                                <option value="ensemble">Ensemble 推荐模式</option>
+                                <option value="seed42">CNN1D Seed 42</option>
+                            </select>
+                        </div>
+                        <button class="btn btn-primary mt-12" id="batchRunBtn" style="align-self:flex-end;">🚀 启动任务</button>
+                        <button class="btn btn-secondary mt-12" id="batchExportBtn" style="align-self:flex-end;" disabled>📥 导出报表 (CSV)</button>
+                    </div>
+                    <div class="progress-wrap mt-16"><div class="progress-fill" id="batchProgressFill" style="width:0%;">等待启动</div></div>
+                    <div class="text-muted" id="batchSummaryLabel">等待创建批量任务。选择文件后点击“启动任务”。</div>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-header"><h3>📊 批量检测结果</h3><span class="text-muted" id="batchTableInfo">尚无结果数据</span></div>
+                <div class="card-body no-padding">
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>样本名称</th><th>模式</th><th>预测 COD</th><th>预测 NO₃</th><th>预测 浊度</th><th>实际 COD</th><th>实际 NO₃</th><th>实际 浊度</th><th>等级差 COD</th><th>等级差 NO₃</th><th>等级差 浊度</th><th>达标判定</th></tr></thead>
+                            <tbody id="batchTableBody"><tr><td colspan="12" class="placeholder-text">暂无数据，请先执行批量检测任务</td></tr></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="toast" id="toast"></div>
+
+    <script>
+        (function() {
+            const $ = s => document.querySelector(s);
+            const $$ = s => document.querySelectorAll(s);
+
+            // ═══════════ 后端 API 地址 ═══════════
+            const API_BASE = 'http://localhost:8000';
+            // 如果网页部署在不同端口，可改为服务器实际地址
+
+            // ---- DOM refs ----
+            const navTabs = $('#navTabs');
+            const pages = $$('.page');
+            const singleUploadZone = $('#singleUploadZone');
+            const singleFileInput = $('#singleFileInput');
+            const singleFileSelected = $('#singleFileSelected');
+            const singleFileName = $('#singleFileName');
+            const singleFileRemove = $('#singleFileRemove');
+            const singleModeSelect = $('#singleModeSelect');
+            const singleRunBtn = $('#singleRunBtn');
+            const singleInfoLabel = $('#singleInfoLabel');
+            const spectrumInfoLabel = $('#spectrumInfoLabel');
+            const spectrumChartEl = $('#spectrumChart');
+            const batchUploadZone = $('#batchUploadZone');
+            const batchFileInput = $('#batchFileInput');
+            const batchFileSelected = $('#batchFileSelected');
+            const batchFileCount = $('#batchFileCount');
+            const batchFileRemove = $('#batchFileRemove');
+            const batchModeSelect = $('#batchModeSelect');
+            const batchRunBtn = $('#batchRunBtn');
+            const batchExportBtn = $('#batchExportBtn');
+            const batchProgressFill = $('#batchProgressFill');
+            const batchSummaryLabel = $('#batchSummaryLabel');
+            const batchTableBody = $('#batchTableBody');
+            const batchTableInfo = $('#batchTableInfo');
+            const engineTag = $('#engineTag');
+            const statusDot = $('#statusDot');
+            const statusText = $('#statusText');
+            const toast = $('#toast');
+
+            let singleFile = null;
+            let batchFiles = [];
+            let batchResultsData = [];
+            let spectrumChart = null;
+            let toastTimer;
+
+            function showToast(msg, type = '') {
+                clearTimeout(toastTimer);
+                toast.textContent = msg;
+                toast.className = 'toast ' + type + ' show';
+                toastTimer = setTimeout(() => toast.classList.remove('show'), 3000);
+            }
+
+            // 检查后端状态
+            async function checkAPIStatus() {
+                try {
+                    const resp = await fetch(API_BASE + '/');
+                    const data = await resp.json();
+                    if (data.status === 'ok') {
+                        engineTag.textContent = '引擎：' + data.engine_name;
+                        statusText.textContent = '运行状态正常';
+                        statusDot.style.background = 'var(--success)';
+                    } else {
+                        engineTag.textContent = '引擎：未就绪';
+                        statusText.textContent = data.message || '服务异常';
+                        statusDot.style.background = 'var(--risk)';
+                    }
+                } catch (e) {
+                    engineTag.textContent = '引擎：无法连接';
+                    statusText.textContent = 'API 离线';
+                    statusDot.style.background = 'var(--risk)';
+                }
+            }
+            checkAPIStatus();
+            setInterval(checkAPIStatus, 30000); // 每30秒检查一次
+
+            // Navigation
+            navTabs.addEventListener('click', e => {
+                const tab = e.target.closest('.nav-tab');
+                if (!tab) return;
+                $$('.nav-tab').forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                pages.forEach(p => p.classList.remove('active'));
+                const target = document.getElementById(tab.dataset.page);
+                if (target) target.classList.add('active');
+                setTimeout(() => { if (spectrumChart) spectrumChart.resize(); }, 300);
+            });
+
+            // ---- Grade / error status ----
+            function getGradeStatus(diff) {
+                if (diff == null) return {label:'待比对',cls:'pending',badgeCls:'badge-pending',color:'#75817F'};
+                if (diff===0) return {label:'精确命中',cls:'excellent',badgeCls:'badge-exact',color:'#13795B'};
+                if (diff<=2) return {label:'达标',cls:'good',badgeCls:'badge-good',color:'#315C9B'};
+                return {label:'偏差',cls:'deviation',badgeCls:'badge-deviation',color:'#B3261E'};
+            }
+            function getErrorStatus(errVal, ref) {
+                if (errVal==null || ref==null || ref<=0) return {label:'待比对',cls:'pending',badgeCls:'badge-pending',color:'#75817F'};
+                const r = errVal/ref;
+                if (r<=0.5) return {label:'优秀',cls:'excellent',badgeCls:'badge-excellent',color:'#13795B'};
+                if (r<=1.0) return {label:'良好',cls:'good',badgeCls:'badge-good',color:'#315C9B'};
+                if (r<=1.5) return {label:'关注',cls:'watch',badgeCls:'badge-watch',color:'#B76E00'};
+                return {label:'偏差较大',cls:'deviation',badgeCls:'badge-deviation',color:'#B3261E'};
+            }
+
+            // API 返回的键名映射（后端用中文"浊度"，前端卡片ID用 Turbidity）
+            const API_KEY_MAP = { 'COD':'COD', 'NO3':'NO3', '浊度':'Turbidity' };
+            const TARGET_API_KEYS = ['COD', 'NO3', '浊度'];
+            const CARD_KEYS = ['COD', 'NO3', 'Turbidity'];
+            const rmseRefs = { COD:8.0, NO3:3.5, Turbidity:5.0 };
+
+            // ---- 更新单样品结果卡片 ----
+            function updateSingleResultCards(pred) {
+                CARD_KEYS.forEach(cardKey => {
+                    // cardKey: 'COD', 'NO3', 'Turbidity'
+                    // apiKey:  'COD', 'NO3', '浊度'
+                    const apiKey = cardKey === 'Turbidity' ? '浊度' : cardKey;
+
+                    const card = $('#resultCard' + cardKey);
+                    const badge = $('#badge' + cardKey);
+                    const predEl = $('#pred' + cardKey);
+                    const confEl = $('#conf' + cardKey);
+                    const actualEl = $('#actual' + cardKey);
+                    const errorEl = $('#error' + cardKey);
+
+                    const predCode = pred.prediction_codes?.[apiKey] ?? null;
+                    const predVal = pred.predictions?.[apiKey] ?? null;
+                    const conf = pred.prediction_confidence?.[apiKey] ?? null;
+                    const actualCode = pred.actual_codes?.[apiKey] ?? null;
+                    const actualVal = pred.actuals?.[apiKey] ?? null;
+                    const gradeDiff = pred.grade_tolerances?.[apiKey] ?? null;
+                    const errorVal = pred.errors?.[apiKey] ?? null;
+
+                    if (predCode != null && predVal != null) predEl.textContent = predCode + ' · ' + predVal.toFixed(2) + ' mg/L';
+                    else if (predVal != null) predEl.textContent = predVal.toFixed(4);
+                    else predEl.textContent = '--';
+
+                    confEl.textContent = conf != null ? (conf*100).toFixed(2)+'%' : '--';
+
+                    if (actualCode != null && actualVal != null) actualEl.textContent = actualCode + ' · ' + actualVal.toFixed(2) + ' mg/L';
+                    else if (actualVal != null) actualEl.textContent = actualVal.toFixed(4);
+                    else actualEl.textContent = '无法解析';
+
+                    let status;
+                    if (gradeDiff != null) {
+                        errorEl.textContent = '等级差 ' + gradeDiff + ' | 浓度偏差 ' + (errorVal != null ? errorVal.toFixed(4) : '--');
+                        status = getGradeStatus(gradeDiff);
+                    } else if (errorVal != null) {
+                        errorEl.textContent = errorVal.toFixed(4);
+                        status = getErrorStatus(errorVal, rmseRefs[cardKey]);
+                    } else {
+                        errorEl.textContent = '--';
+                        status = {label:'待比对',cls:'pending',badgeCls:'badge-pending',color:'#75817F'};
+                    }
+                    card.className = 'result-card status-' + status.cls;
+                    badge.textContent = status.label;
+                    badge.className = 'result-badge ' + status.badgeCls;
+                    predEl.style.color = status.color;
+                });
+            }
+
+            function resetSingleResultCards() {
+                CARD_KEYS.forEach(t => {
+                    $('#resultCard'+t).className = 'result-card status-pending';
+                    $('#badge'+t).textContent = '待检测';
+                    $('#badge'+t).className = 'result-badge badge-pending';
+                    $('#pred'+t).textContent = '--';
+                    $('#pred'+t).style.color = '#75817F';
+                    $('#conf'+t).textContent = '--';
+                    $('#actual'+t).textContent = '--';
+                    $('#error'+t).textContent = '--';
+                });
+            }
+
+            // ---- 光谱图 ----
+            function initSpectrumChart() {
+                if (spectrumChart) spectrumChart.dispose();
+                spectrumChart = echarts.init(spectrumChartEl);
+                spectrumChart.setOption({
+                    title:{text:'样本光谱复核图',left:'center',top:14,textStyle:{fontSize:14,fontWeight:'bold',color:'#172B2D'}},
+                    tooltip:{trigger:'axis'},
+                    xAxis:{type:'value',name:'波长 (nm)',nameLocation:'middle',nameGap:30,min:180,max:820,axisLine:{lineStyle:{color:'#D7E2DF'}}},
+                    yAxis:{type:'value',name:'吸光度',axisLine:{lineStyle:{color:'#D7E2DF'}}},
+                    graphic:[{type:'text',left:'center',top:'middle',style:{text:'等待样本分析结果\n\n上传文件并点击"执行检测"后\n此处将展示光谱曲线',fontSize:13,fill:'#647574',textAlign:'center',lineHeight:22}}],
+                    grid:{left:55,right:30,top:55,bottom:45}
+                });
+            }
+
+            function updateSpectrumChart(pred) {
+                if (!spectrumChart) initSpectrumChart();
+                const rawWave = pred.raw_wave || [];
+                const rawAbsorb = pred.raw_absorb || [];
+                const trimmedWave = pred.trimmed_wave || [];
+                const trimmedAbsorb = pred.trimmed_absorb || [];
+
+                const targetNames = { COD:'COD', NO3:'NO₃', '浊度':'浊度' };
+                const textLines = [];
+                TARGET_API_KEYS.forEach(apiKey => {
+                    const code = pred.prediction_codes?.[apiKey] ?? null;
+                    const val = pred.predictions?.[apiKey] ?? null;
+                    const dName = targetNames[apiKey];
+                    if (code != null && val != null) textLines.push('预测 '+dName+': '+code+' · '+val.toFixed(2));
+                    else if (val != null) textLines.push('预测 '+dName+': '+val.toFixed(3));
+                });
+                if (pred.actual_codes && pred.actuals) {
+                    TARGET_API_KEYS.forEach(apiKey => {
+                        const code = pred.actual_codes[apiKey];
+                        const val = pred.actuals[apiKey];
+                        const dName = targetNames[apiKey];
+                        if (code != null && val != null) textLines.push('实际 '+dName+': '+code+' · '+val.toFixed(2));
+                    });
+                }
+
+                spectrumChart.setOption({
+                    title:{text:'样本光谱复核图 — '+ (pred.file_name || ''),left:'center',top:10,textStyle:{fontSize:13,fontWeight:'bold',color:'#172B2D'}},
+                    tooltip:{trigger:'axis'},
+                    legend:{data:['原始曲线','分析区间曲线 (200-800 nm)'],bottom:8,textStyle:{fontSize:11,color:'#647574'}},
+                    grid:{left:55,right:30,top:50,bottom:50},
+                    xAxis:{type:'value',name:'波长 (nm)',nameLocation:'middle',nameGap:28,min:Math.floor(Math.min(...rawWave)/10)*10,max:Math.ceil(Math.max(...rawWave)/10)*10,axisLine:{lineStyle:{color:'#D7E2DF'}}},
+                    yAxis:{type:'value',name:'吸光度',axisLine:{lineStyle:{color:'#D7E2DF'}}},
+                    series:[
+                        {name:'原始曲线',type:'line',data:rawWave.map((w,i)=>[w,rawAbsorb[i]]),lineStyle:{color:'#ADCBC6',width:1},symbol:'none',z:1},
+                        {name:'分析区间曲线 (200-800 nm)',type:'line',data:trimmedWave.map((w,i)=>[w,trimmedAbsorb[i]]),lineStyle:{color:'#116A71',width:1.8},symbol:'none',z:3,
+                         markArea:{silent:true,data:[[{xAxis:200,itemStyle:{color:'rgba(190,231,226,0.25)'}},{xAxis:800}]],label:{show:true,position:'insideTop',formatter:'有效分析波段 200-800 nm',fontSize:10,color:'#647574'}}}
+                    ],
+                    graphic:[{type:'group',left:16,top:50,children:[
+                        {type:'rect',shape:{width:250,height:textLines.length*20+16},style:{fill:'rgba(255,255,255,0.94)',stroke:'#DCECEA',lineWidth:1,borderRadius:10}},
+                        {type:'text',left:10,top:10,style:{text:textLines.join('\n'),fontSize:10,fill:'#172B2D',lineHeight:18}}
+                    ]}]
+                }, true);
+                spectrumChart.resize();
+            }
+
+            // ═══════════ 调用真实 API ═══════════
+            async function callPredictSingle(file, mode) {
+                const formData = new FormData();
+                formData.append('file', file);
+                formData.append('mode', mode);
+
+                const response = await fetch(API_BASE + '/predict/single', {
+                    method: 'POST',
+                    body: formData,
+                });
+                if (!response.ok) {
+                    const errData = await response.json().catch(() => ({}));
+                    throw new Error(errData.detail || 'HTTP ' + response.status);
+                }
+                return await response.json();
+            }
+
+            async function callPredictBatch(files, mode, progressCallback) {
+                const formData = new FormData();
+                files.forEach(f => formData.append('files', f));
+                formData.append('mode', mode);
+
+                // 批量接口请求可能较慢，建议增加超时
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 600000); // 10分钟超时
+                try {
+                    const response = await fetch(API_BASE + '/predict/batch', {
+                        method: 'POST',
+                        body: formData,
+                        signal: controller.signal,
+                    });
+                    clearTimeout(timeoutId);
+                    if (!response.ok) {
+                        const errData = await response.json().catch(() => ({}));
+                        throw new Error(errData.detail || 'HTTP ' + response.status);
+                    }
+                    const data = await response.json();
+                    if (progressCallback) progressCallback(data.results.length, data.results.length, '完成');
+                    return data;
+                } catch (e) {
+                    clearTimeout(timeoutId);
+                    throw e;
+                }
+            }
+
+            // ═══════════ 单样品逻辑 ═══════════
+            singleFileInput.addEventListener('change', function() {
+                if (this.files.length) {
+                    singleFile = this.files[0];
+                    singleFileName.textContent = singleFile.name;
+                    singleFileSelected.classList.remove('hidden');
+                    singleUploadZone.classList.add('hidden');
+                    singleInfoLabel.textContent = '已选择文件：'+singleFile.name+' | 点击"执行检测"开始分析';
+                    resetSingleResultCards();
+                    spectrumInfoLabel.textContent = '等待样本分析结果';
+                    initSpectrumChart();
+                }
+            });
+            singleFileRemove.addEventListener('click', ()=>{
+                singleFile=null; singleFileInput.value='';
+                singleFileSelected.classList.add('hidden'); singleUploadZone.classList.remove('hidden');
+                singleInfoLabel.textContent = '等待接收样本。选择文件后点击"执行检测"。';
+                resetSingleResultCards(); spectrumInfoLabel.textContent='等待样本分析结果'; initSpectrumChart();
+            });
+            singleUploadZone.addEventListener('dragover', e=>{e.preventDefault(); singleUploadZone.classList.add('drag-over');});
+            singleUploadZone.addEventListener('dragleave', ()=>singleUploadZone.classList.remove('drag-over'));
+            singleUploadZone.addEventListener('drop', function(e){
+                e.preventDefault(); this.classList.remove('drag-over');
+                if (e.dataTransfer.files.length) { singleFileInput.files = e.dataTransfer.files; singleFileInput.dispatchEvent(new Event('change')); }
+            });
+
+            singleRunBtn.addEventListener('click', async function(){
+                if (!singleFile) return showToast('请先选择一个待检测的 xlsx 文件。','error');
+                singleRunBtn.disabled = true;
+                singleRunBtn.textContent = '⏳ 分析中...';
+                singleInfoLabel.textContent = '正在调用模型进行预测...';
+                try {
+                    const pred = await callPredictSingle(singleFile, singleModeSelect.value);
+                    updateSingleResultCards(pred);
+                    updateSpectrumChart(pred);
+                    spectrumInfoLabel.textContent = '样本：'+pred.file_name+' | 有效点数：'+pred.valid_points+' | 模式：'+pred.mode_label;
+                    singleInfoLabel.textContent = '✅ 检测完成 | 样本：'+pred.file_name+' | 详细曲线请查看下方光谱复核图';
+                    showToast('检测完成！结果来自真实模型。','success');
+                } catch(err) {
+                    showToast('检测失败：'+err.message,'error');
+                    singleInfoLabel.textContent = '检测失败：'+err.message;
+                    resetSingleResultCards(); initSpectrumChart(); spectrumInfoLabel.textContent='检测失败';
+                } finally {
+                    singleRunBtn.disabled = false;
+                    singleRunBtn.textContent = '⚡ 执行检测';
+                }
+            });
+
+            // ═══════════ 批量逻辑 ═══════════
+            batchFileInput.addEventListener('change', function(){
+                if (this.files.length) {
+                    batchFiles = Array.from(this.files);
+                    batchFileCount.textContent = '已选择 '+batchFiles.length+' 个文件';
+                    batchFileSelected.classList.remove('hidden'); batchUploadZone.classList.add('hidden');
+                    batchSummaryLabel.textContent = '已选择 '+batchFiles.length+' 个文件。点击"启动任务"开始批量检测。';
+                    batchExportBtn.disabled = true;
+                    batchTableBody.innerHTML = '<tr><td colspan="12" class="placeholder-text">已选择文件，等待启动任务</td></tr>';
+                    batchTableInfo.textContent = '尚无结果数据';
+                    batchProgressFill.style.width = '0%'; batchProgressFill.textContent = '等待启动';
+                }
+            });
+            batchFileRemove.addEventListener('click', ()=>{
+                batchFiles=[]; batchResultsData=[]; batchFileInput.value='';
+                batchFileSelected.classList.add('hidden'); batchUploadZone.classList.remove('hidden');
+                batchSummaryLabel.textContent = '等待创建批量任务。选择文件后点击"启动任务"。';
+                batchExportBtn.disabled = true;
+                batchTableBody.innerHTML = '<tr><td colspan="12" class="placeholder-text">暂无数据，请先执行批量检测任务</td></tr>';
+                batchTableInfo.textContent = '尚无结果数据';
+                batchProgressFill.style.width = '0%'; batchProgressFill.textContent = '等待启动';
+            });
+            batchUploadZone.addEventListener('dragover', e=>{e.preventDefault(); batchUploadZone.classList.add('drag-over');});
+            batchUploadZone.addEventListener('dragleave', ()=>batchUploadZone.classList.remove('drag-over'));
+            batchUploadZone.addEventListener('drop', function(e){
+                e.preventDefault(); this.classList.remove('drag-over');
+                const dt = new DataTransfer();
+                Array.from(e.dataTransfer.files).forEach(f=>{ if(f.name.toLowerCase().endsWith('.xlsx')) dt.items.add(f); });
+                if (dt.files.length) { batchFileInput.files = dt.files; batchFileInput.dispatchEvent(new Event('change')); }
+            });
+
+            batchRunBtn.addEventListener('click', async function(){
+                if (!batchFiles.length) return showToast('请先选择包含待检测样本的文件。','error');
+                batchRunBtn.disabled = true; batchExportBtn.disabled = true;
+                batchResultsData = []; batchTableBody.innerHTML = '';
+                batchTableInfo.textContent = '正在处理...';
+                batchSummaryLabel.textContent = '正在调用模型批量预测...';
+                const total = batchFiles.length;
+                batchProgressFill.style.width = '0%'; batchProgressFill.textContent = '准备开始...';
+
+                try {
+                    const data = await callPredictBatch(batchFiles, batchModeSelect.value, (current, total, name) => {
+                        const pct = Math.round(current*100/total);
+                        batchProgressFill.style.width = pct+'%';
+                        batchProgressFill.textContent = name;
+                        batchSummaryLabel.textContent = '任务处理中 ' + current + '/' + total;
+                    });
+                    batchResultsData = data.results || [];
+                    renderBatchTable(batchResultsData);
+                    batchProgressFill.style.width = '100%';
+                    batchProgressFill.textContent = '任务完成，共处理 '+batchResultsData.length+' 个文件';
+                    batchTableInfo.textContent = '共 ' + batchResultsData.length + ' 条结果';
+                    batchExportBtn.disabled = false;
+                    updateBatchSummary(batchResultsData);
+                    showToast('批量任务完成！共处理 '+batchResultsData.length+' 个文件。','success');
+                } catch(err) {
+                    showToast('批量任务失败：'+err.message,'error');
+                    batchSummaryLabel.textContent = '批量任务失败：'+err.message;
+                    batchProgressFill.textContent = '任务失败';
+                } finally {
+                    batchRunBtn.disabled = false;
+                }
+            });
+
+            function renderBatchTable(results) {
+                if (!results.length) { batchTableBody.innerHTML='<tr><td colspan="12" class="placeholder-text">暂无数据</td></tr>'; return; }
+                let html = '';
+                results.forEach(r => {
+                    const apiCod = r.predictions?.['COD'] ?? null;
+                    const apiNO3 = r.predictions?.['NO3'] ?? null;
+                    const apiTurb = r.predictions?.['浊度'] ?? null;
+                    const apiCodCode = r.prediction_codes?.['COD'] ?? null;
+                    const apiNO3Code = r.prediction_codes?.['NO3'] ?? null;
+                    const apiTurbCode = r.prediction_codes?.['浊度'] ?? null;
+                    const apiActCod = r.actuals?.['COD'] ?? null;
+                    const apiActNO3 = r.actuals?.['NO3'] ?? null;
+                    const apiActTurb = r.actuals?.['浊度'] ?? null;
+                    const apiActCodC = r.actual_codes?.['COD'] ?? null;
+                    const apiActNO3C = r.actual_codes?.['NO3'] ?? null;
+                    const apiActTurbC = r.actual_codes?.['浊度'] ?? null;
+                    const dCod = r.grade_tolerances?.['COD'] ?? null;
+                    const dNO3 = r.grade_tolerances?.['NO3'] ?? null;
+                    const dTurb = r.grade_tolerances?.['浊度'] ?? null;
+
+                    const hasDiff = dCod!=null && dNO3!=null && dTurb!=null;
+                    let judge='--', cls='';
+                    if (hasDiff) {
+                        const all2 = dCod<=2 && dNO3<=2 && dTurb<=2;
+                        const all0 = dCod===0 && dNO3===0 && dTurb===0;
+                        if (all0) { judge='✅ 精确命中'; cls='cell-exact'; }
+                        else if (all2) { judge='✔ 达标'; cls='cell-good'; }
+                        else { judge='⚠ 偏差'; cls='cell-deviation'; }
+                    }
+                    const fv = v => v!=null ? v.toFixed(3) : '--';
+                    const fc = c => c || '--';
+                    const fd = d => d!=null ? d : '--';
+                    html += `<tr>
+                        <td title="${r.file_name||''}">${(r.file_name||'').length>28?(r.file_name||'').substring(0,26)+'...':(r.file_name||'')}</td>
+                        <td>${r.mode_label||''}</td>
+                        <td>${fc(apiCodCode)} · ${fv(apiCod)}</td>
+                        <td>${fc(apiNO3Code)} · ${fv(apiNO3)}</td>
+                        <td>${fc(apiTurbCode)} · ${fv(apiTurb)}</td>
+                        <td>${fc(apiActCodC)} · ${fv(apiActCod)}</td>
+                        <td>${fc(apiActNO3C)} · ${fv(apiActNO3)}</td>
+                        <td>${fc(apiActTurbC)} · ${fv(apiActTurb)}</td>
+                        <td>${fd(dCod)}</td><td>${fd(dNO3)}</td><td>${fd(dTurb)}</td>
+                        <td class="${cls}">${judge}</td></tr>`;
+                });
+                batchTableBody.innerHTML = html;
+            }
+
+            function updateBatchSummary(results) {
+                const valid = results.filter(r => {
+                    const dCod = r.grade_tolerances?.['COD'] ?? null;
+                    const dNO3 = r.grade_tolerances?.['NO3'] ?? null;
+                    const dTurb = r.grade_tolerances?.['浊度'] ?? null;
+                    return dCod!=null && dNO3!=null && dTurb!=null;
+                });
+                if (valid.length) {
+                    const c = v => v.filter(r => (r.grade_tolerances?.['COD']??99) <= 2).length / v.length * 100;
+                    const n = v => v.filter(r => (r.grade_tolerances?.['NO3']??99) <= 2).length / v.length * 100;
+                    const t = v => v.filter(r => (r.grade_tolerances?.['浊度']??99) <= 2).length / v.length * 100;
+                    const accC=c(valid), accN=n(valid), accT=t(valid);
+                    batchSummaryLabel.textContent = `任务样本数：${results.length} | 可复核样本：${valid.length} | 等级误差≤2 平均达标率=${((accC+accN+accT)/3).toFixed(2)}% | COD=${accC.toFixed(2)}% | NO₃=${accN.toFixed(2)}% | 浊度=${accT.toFixed(2)}%`;
+                } else {
+                    batchSummaryLabel.textContent = `任务样本数：${results.length} | 当前文件名无法解析参考标签，未生成误差统计。`;
+                }
+            }
+
+            batchExportBtn.addEventListener('click', ()=>{
+                if (!batchResultsData.length) return showToast('请先执行批量检测任务。','error');
+                const headers = ['样本名称','模式','预测COD代码','预测COD值','预测NO3代码','预测NO3值','预测浊度代码','预测浊度值','置信度COD','置信度NO3','置信度浊度','实际COD代码','实际COD值','实际NO3代码','实际NO3值','实际浊度代码','实际浊度值','等级差COD','等级差NO3','等级差浊度'];
+                const rows = batchResultsData.map(r => [
+                    r.file_name||'', r.mode_label||'',
+                    r.prediction_codes?.['COD']??'', r.predictions?.['COD']??'', r.prediction_codes?.['NO3']??'', r.predictions?.['NO3']??'', r.prediction_codes?.['浊度']??'', r.predictions?.['浊度']??'',
+                    r.prediction_confidence?.['COD']??'', r.prediction_confidence?.['NO3']??'', r.prediction_confidence?.['浊度']??'',
+                    r.actual_codes?.['COD']??'', r.actuals?.['COD']??'', r.actual_codes?.['NO3']??'', r.actuals?.['NO3']??'', r.actual_codes?.['浊度']??'', r.actuals?.['浊度']??'',
+                    r.grade_tolerances?.['COD']??'', r.grade_tolerances?.['NO3']??'', r.grade_tolerances?.['浊度']??''
+                ]);
+                const csv = [headers,...rows].map(row=>row.map(c=>{const s=String(c); return s.includes(',')||s.includes('"')?'"'+s.replace(/"/g,'""')+'"':s;}).join(',')).join('\n');
+                const blob = new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8;'});
+                const a = document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='batch_prediction_results_'+new Date().toISOString().slice(0,10)+'.csv';
+                document.body.appendChild(a); a.click(); document.body.removeChild(a);
+                showToast('报表已导出！','success');
+            });
+
+            // Init
+            initSpectrumChart();
+            resetSingleResultCards();
+            window.addEventListener('resize', ()=>{ if(spectrumChart) spectrumChart.resize(); });
+            new MutationObserver(()=>{ if($('#singlePage').classList.contains('active')&&spectrumChart) setTimeout(()=>spectrumChart.resize(),200); })
+                .observe($('#singlePage'), {attributes:true, attributeFilter:['class']});
+        })();
+    </script>
+</body>
+</html>
